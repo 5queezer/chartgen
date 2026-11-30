@@ -2533,8 +2533,8 @@ async fn what_a_setup_was_made_with_is_stored_shown_and_in_its_first_log_entry()
     }
     assert_eq!(
         features.as_object().unwrap().len(),
-        6,
-        "and the server's three"
+        7,
+        "and the server's four"
     );
     for view in [
         made.clone(),
@@ -2636,6 +2636,10 @@ async fn a_setup_holds_the_market_context_it_was_made_in() {
     }
     // The sample source has no Fear & Greed index.
     assert_eq!(made["features"]["ctx_fear_greed"], "unknown");
+    // Whether the 4h bars range or trend, by the context's band (ADR-0093).
+    let chop = made["features"]["ctx_chop_4h"].as_str().unwrap();
+    assert!(["range", "trend", "neutral"].contains(&chop), "{made}");
+    assert_eq!(context["chop_4h"]["label"], chop, "{context}");
 
     let revised = call(
         &s,
@@ -2741,7 +2745,7 @@ async fn the_three_fields_are_checked_and_bounded() {
 }
 
 /// The server's market context does not count against the features an agent may state
-/// (ADR-0077): all 16 are taken, and the setup holds them and the server's three.
+/// (ADR-0077): all 16 are taken, and the setup holds them and the server's four.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_servers_features_leave_the_agent_all_sixteen() {
     let s = live();
@@ -2752,7 +2756,7 @@ async fn the_servers_features_leave_the_agent_all_sixteen() {
     args["features"] = json!(full);
     let made = call(&s, "create_setup", args, "owner").unwrap();
     let features = made["features"].as_object().unwrap();
-    assert_eq!(features.len(), setups::MAX_FEATURES + 3, "{made}");
+    assert_eq!(features.len(), setups::MAX_FEATURES + 4, "{made}");
     for (name, value) in &full {
         assert_eq!(&features[name], value);
     }
@@ -3162,6 +3166,16 @@ async fn the_track_record_counts_closed_setups_in_all_and_per_group() {
     );
     let grouped: u64 = groups.iter().map(|g| g["count"].as_u64().unwrap()).sum();
     assert_eq!(grouped, 3, "{by_trend}");
+    // And so does whether the market ranged or trended (ADR-0093).
+    let by_chop = record(json!({ "group_by": "feature", "feature": "ctx_chop_4h" }));
+    let groups = by_chop["groups"].as_array().unwrap();
+    let bands = ["range", "trend", "neutral"].map(Value::from);
+    assert!(
+        groups.iter().all(|g| bands.contains(&g["key"])),
+        "{by_chop}"
+    );
+    let grouped: u64 = groups.iter().map(|g| g["count"].as_u64().unwrap()).sum();
+    assert_eq!(grouped, 3, "{by_chop}");
     assert_eq!(
         keys(&record(json!({ "group_by": "symbol" }))),
         [json!("BTCUSDT")]

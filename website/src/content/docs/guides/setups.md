@@ -210,8 +210,9 @@ from one setup to the next is yours to do; change `playbook_version` when it doe
 
 ### The market it was made in
 
-The server adds three features of its own to every setup it makes
-([ADR-0077](/chartgen/decisions/0077-a-setup-records-its-market-context/)), so that you can
+The server adds four features of its own to every setup it makes
+([ADR-0077](/chartgen/decisions/0077-a-setup-records-its-market-context/),
+[ADR-0093](/chartgen/decisions/0093-a-setup-records-whether-the-market-ranged/)), so that you can
 group setups by the market they were made in without typing it yourself. They are read from
 the symbol's [market context](/chartgen/reference/mcp/#get_market_context) at that moment, in the
 words `get_market_context` uses:
@@ -221,15 +222,27 @@ words `get_market_context` uses:
 | `ctx_trend_4h` | `up`, `down` or `mixed` |
 | `ctx_trend_1d` | `up`, `down` or `mixed` |
 | `ctx_fear_greed` | `extreme fear`, `fear`, `neutral`, `greed` or `extreme greed` |
+| `ctx_chop_4h` | `range`, `trend` or `neutral` |
+
+`ctx_chop_4h` says whether the market was ranging: it is the band of the Choppiness Index (14)
+at the last closed 4h bar, `range` at 61.8 and above, `trend` at 38.2 and below, `neutral`
+between. A trend or breakout setup made in a `range` is the kind to look at first:
+`get_track_record` with `group_by: "feature"` and `feature: "ctx_chop_4h"` shows how each band
+did. To test a rule against the same reading over history, join a `choppiness` condition on 4h
+in the [strategy tester](/chartgen/guides/strategy-tester/#a-rule-that-asks-for-the-regime).
+The band is of the value rounded to one decimal, and a rule compares the unrounded one, so
+within 0.05 of a line the two can differ.
 
 A feature the server could not read is `unknown`: always on a replay server, which has no
 market context; on a symbol that is not trading; when the read failed or took longer than 10
-seconds; and `ctx_fear_greed` on a symbol that is not on Binance, which has no Fear & Greed
-index. The setup is made either way. Like your own features they are fixed once the setup is
-made, and revisions do not change them.
+seconds; `ctx_fear_greed` on a symbol that is not on Binance, which has no Fear & Greed
+index; and `ctx_chop_4h` on a symbol with fewer than 14 closed 4h bars. The setup is made
+either way. Like your own features they are fixed once the setup is made, and revisions do
+not change them. A setup made before a feature was added does not have it, and is in the
+`null` group when you group by it.
 
 **The `ctx_` prefix is the server's.** A setup whose `features` names one starting with
-`ctx_` is refused, so the server's values are never mixed with yours. The three do not count
+`ctx_` is refused, so the server's values are never mixed with yours. The four do not count
 against your 16 features.
 
 ## Skips
@@ -422,7 +435,7 @@ warning written together with the stop that followed it is logged and not sent:*
 wake-up comes, the warning only in [`list_events`](/chartgen/reference/mcp/#reading-back-what-happened).
 
 A wake-up can also carry `context`, the symbol's market when it is sent: price, trend on 4h
-and 1d, funding, the long/short split and Fear & Greed, as
+and 1d, whether the 4h bars range or trend, funding, the long/short split and Fear & Greed, as
 [`get_market_context`](/chartgen/reference/mcp/#get_market_context) answers it. **It is absent
 when it was not held from the last minute and could not be read within 5 seconds**, or when the
 symbol's bars cannot be read, so do not rely on it being there. Whether a macro blackout is on is
