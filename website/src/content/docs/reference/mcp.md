@@ -1535,15 +1535,23 @@ and compares:
 ```
 
 - `indicator`: one of `rsi`, `ma`, `macd`, `stoch`, `cci`, `mfi`, `williams_r`, `roc`, `atr`,
-  `adx`, `funding` (see [funding](#funding-on-the-server)) or `oi` (see [open
-  interest's change](#open-interests-change-on-the-server)). An EMA or SMA of a length is
-  `ma` with `type` and `length` (`ema` is the fixed 8/21/50/200 stack). Your own scripts and
-  the other indicators that fetch data besides the bars are refused.
+  `adx`, `choppiness`, `bb_width`, `funding` (see [funding](#funding-on-the-server)) or `oi`
+  (see [open interest's change](#open-interests-change-on-the-server)). An EMA or SMA of a
+  length is `ma` with `type` and `length` (`ema` is the fixed 8/21/50/200 stack). Your own
+  scripts and the other indicators that fetch data besides the bars are refused.
+- `choppiness` and `bb_width` say whether the market is ranging or trending
+  ([ADR-0092](/chartgen/decisions/0092-choppiness-and-bollinger-width-on-server-alerts/)).
+  `choppiness` is the Choppiness Index over `length` bars (14), from 0 to 100, with the line
+  `CHOP`: high is sideways, low is trending, and the chart draws its lines at 61.8 and 38.2.
+  `bb_width` is the width of the Bollinger Bands in percent of their basis, with the lines `BBW`,
+  `Highest Expansion` and `Lowest Contraction` (the highest and lowest `BBW` of the last 125
+  bars); its params are `length` (20), `mult` (2), `highest_expansion` and `lowest_contraction`.
+  `compare: "close"` is taken but means nothing for them: neither is a price.
 - `params`: as [`list_indicators`](#list_indicators) gives them. A name the indicator does not
   take is refused. The alert keeps every param it takes, with the defaults filled in, and shows
   and sends them so. The indicator must settle within the 999 closed bars the server reads: EMA
-  200 and RSI up to about 120 do. `stoch`, `cci`, `mfi`, `williams_r` and `roc` take at most 200
-  for each param. `offset` is refused.
+  200 and RSI up to about 120 do. `stoch`, `cci`, `mfi`, `williams_r`, `roc`, `choppiness` and
+  `bb_width` take at most 200 for each whole-number param. `offset` is refused.
 - `line`: the line's legend label, any case, e.g. `Signal` of `macd` or `%D` of `stoch`. Default:
   the first line.
 - `evaluate_on` must be `close`, and `interval` 1h or longer.

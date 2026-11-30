@@ -577,6 +577,63 @@ mod tests {
         assert_eq!(signals(&records), signals(&early));
     }
 
+    /// A rule can ask for the regime (ADR-0092): the RSI rule's signals are split between
+    /// the closes where the Choppiness Index is under a level and those where it is over
+    /// (a made-up level, on made-up bars), and a cut of the fixture gives the same signals
+    /// up to it.
+    #[test]
+    fn a_rule_joins_choppiness_by_and_and_does_not_look_ahead() {
+        let wobble: Vec<f64> = (0..400)
+            .map(|h| 100.0 + (h as f64 * 0.31).sin() * 4.0 + (h as f64 * 0.07).sin() * 6.0)
+            .collect();
+        let rsi = r#"{ "indicator": "rsi", "condition": "crossing_up", "level": 60 }"#;
+        let text = |and: &str| {
+            format!(
+                r#"{{
+                "name": "made-up-regime", "symbols": ["BTCUSDT"], "interval": "1h", "direction": "short",
+                "when": [{rsi}{and}],
+                "stop": {{ "atr": 1 }}, "targets_r": [1.5], "expiry": "6h"
+            }}"#
+            )
+        };
+        let run = |text: &str, bars: &[f64]| {
+            report(&parse_rule(text).unwrap(), text, &replay_of(hours(bars))).unwrap()
+        };
+        let chop = |condition: &str| {
+            text(&format!(
+                r#", {{ "indicator": "choppiness", "params": {{ "length": 14 }}, "condition": "{condition}", "level": 20 }}"#
+            ))
+        };
+        let signals = |text: &str| run(text, &wobble).0["signals"].as_u64().unwrap();
+        let (all, trending, ranging) = (
+            signals(&text("")),
+            signals(&chop("less")),
+            signals(&chop("greater")),
+        );
+        assert!(trending > 0 && ranging > 0, "{trending} and {ranging}");
+        assert_eq!(trending + ranging, all);
+
+        let ranging = chop("greater");
+        let (_, records) = run(&ranging, &wobble);
+        assert!(records.len() >= 3, "{}", records.len());
+        let cut_ms = records[2].created_at;
+        let cut_hours = ((cut_ms / 1000 - T0) / 3600) as usize;
+        let (_, early) = run(&ranging, &wobble[..cut_hours + 1]);
+        let made = |rs: &[Record]| -> Vec<i64> {
+            rs.iter()
+                .map(|r| r.created_at)
+                .filter(|t| *t <= cut_ms)
+                .collect()
+        };
+        assert_eq!(made(&records), made(&early));
+
+        // The bands' width takes a line by its label, as an alert does.
+        let width = text(
+            r#", { "indicator": "bb_width", "line": "Lowest Contraction", "condition": "greater", "level": 1 }"#,
+        );
+        assert_eq!(parse_rule(&width).unwrap().when.len(), 2);
+    }
+
     #[test]
     fn what_a_rule_refuses() {
         let err = |from: &str, to: &str| parse_rule(&CROSS_RULE.replace(from, to)).err().unwrap();

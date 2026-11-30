@@ -48,7 +48,19 @@ export interface CreateServerAlertInput {
         {
           compare?: "level" | "close";
           condition: "crossing" | "crossing_up" | "crossing_down" | "greater" | "less";
-          indicator?: "rsi" | "ma" | "macd" | "stoch" | "cci" | "mfi" | "williams_r" | "roc" | "atr" | "adx";
+          indicator?:
+            | "rsi"
+            | "ma"
+            | "macd"
+            | "stoch"
+            | "cci"
+            | "mfi"
+            | "williams_r"
+            | "roc"
+            | "atr"
+            | "adx"
+            | "choppiness"
+            | "bb_width";
           /**
            * A price, greater than 0; or with indicator the line's level, none with compare: close.
            */
@@ -63,7 +75,19 @@ export interface CreateServerAlertInput {
         {
           compare?: "level" | "close";
           condition: "crossing" | "crossing_up" | "crossing_down" | "greater" | "less";
-          indicator?: "rsi" | "ma" | "macd" | "stoch" | "cci" | "mfi" | "williams_r" | "roc" | "atr" | "adx";
+          indicator?:
+            | "rsi"
+            | "ma"
+            | "macd"
+            | "stoch"
+            | "cci"
+            | "mfi"
+            | "williams_r"
+            | "roc"
+            | "atr"
+            | "adx"
+            | "choppiness"
+            | "bb_width";
           /**
            * A price, greater than 0; or with indicator the line's level, none with compare: close.
            */
@@ -76,7 +100,19 @@ export interface CreateServerAlertInput {
         {
           compare?: "level" | "close";
           condition: "crossing" | "crossing_up" | "crossing_down" | "greater" | "less";
-          indicator?: "rsi" | "ma" | "macd" | "stoch" | "cci" | "mfi" | "williams_r" | "roc" | "atr" | "adx";
+          indicator?:
+            | "rsi"
+            | "ma"
+            | "macd"
+            | "stoch"
+            | "cci"
+            | "mfi"
+            | "williams_r"
+            | "roc"
+            | "atr"
+            | "adx"
+            | "choppiness"
+            | "bb_width";
           /**
            * A price, greater than 0; or with indicator the line's level, none with compare: close.
            */
@@ -91,7 +127,19 @@ export interface CreateServerAlertInput {
         {
           compare?: "level" | "close";
           condition: "crossing" | "crossing_up" | "crossing_down" | "greater" | "less";
-          indicator?: "rsi" | "ma" | "macd" | "stoch" | "cci" | "mfi" | "williams_r" | "roc" | "atr" | "adx";
+          indicator?:
+            | "rsi"
+            | "ma"
+            | "macd"
+            | "stoch"
+            | "cci"
+            | "mfi"
+            | "williams_r"
+            | "roc"
+            | "atr"
+            | "adx"
+            | "choppiness"
+            | "bb_width";
           /**
            * A price, greater than 0; or with indicator the line's level, none with compare: close.
            */
@@ -104,7 +152,19 @@ export interface CreateServerAlertInput {
         {
           compare?: "level" | "close";
           condition: "crossing" | "crossing_up" | "crossing_down" | "greater" | "less";
-          indicator?: "rsi" | "ma" | "macd" | "stoch" | "cci" | "mfi" | "williams_r" | "roc" | "atr" | "adx";
+          indicator?:
+            | "rsi"
+            | "ma"
+            | "macd"
+            | "stoch"
+            | "cci"
+            | "mfi"
+            | "williams_r"
+            | "roc"
+            | "atr"
+            | "adx"
+            | "choppiness"
+            | "bb_width";
           /**
            * A price, greater than 0; or with indicator the line's level, none with compare: close.
            */
@@ -117,7 +177,19 @@ export interface CreateServerAlertInput {
         {
           compare?: "level" | "close";
           condition: "crossing" | "crossing_up" | "crossing_down" | "greater" | "less";
-          indicator?: "rsi" | "ma" | "macd" | "stoch" | "cci" | "mfi" | "williams_r" | "roc" | "atr" | "adx";
+          indicator?:
+            | "rsi"
+            | "ma"
+            | "macd"
+            | "stoch"
+            | "cci"
+            | "mfi"
+            | "williams_r"
+            | "roc"
+            | "atr"
+            | "adx"
+            | "choppiness"
+            | "bb_width";
           /**
            * A price, greater than 0; or with indicator the line's level, none with compare: close.
            */
@@ -162,9 +234,23 @@ export interface CreateServerAlertInput {
    */
   expires_at?: number | string;
   /**
-   * Watch this indicator instead of the price, at bar closes: needs evaluate_on: close and an interval of 1h or longer. For an EMA or SMA of a length use ma with params {type: "ema", length: 50}. funding (or funding_rate) is a Binance perpetual's funding rate in percent, as the chart's Funding panel shows it on the bar that closed (the settlement nearest its open): level is in percent, so 0.05 is 0.05%, and compare: close is refused, as is a symbol with no futures market. oi (or open_interest) is open interest, watched by its change over change_bars bars in percent, as get_indicators' change_bars answers change.pct: level 5 with crossing_up is open interest rising by 5% or more over those bars; it needs change_bars, and Binance keeps 30 days of it (about 185 bars on 4h, 31 on 1d), further back only what the server has recorded. Fixed after creation.
+   * Watch this indicator instead of the price, at bar closes: needs evaluate_on: close and an interval of 1h or longer. For an EMA or SMA of a length use ma with params {type: "ema", length: 50}. choppiness is the Choppiness Index, 0 to 100 (line CHOP): above 61.8 the market is ranging, below 38.2 it is trending. bb_width is the Bollinger Bands' width in percent of their basis (line BBW), with its Highest Expansion and Lowest Contraction over 125 bars as lines too. funding (or funding_rate) is a Binance perpetual's funding rate in percent, as the chart's Funding panel shows it on the bar that closed (the settlement nearest its open): level is in percent, so 0.05 is 0.05%, and compare: close is refused, as is a symbol with no futures market. oi (or open_interest) is open interest, watched by its change over change_bars bars in percent, as get_indicators' change_bars answers change.pct: level 5 with crossing_up is open interest rising by 5% or more over those bars; it needs change_bars, and Binance keeps 30 days of it (about 185 bars on 4h, 31 on 1d), further back only what the server has recorded. Fixed after creation.
    */
-  indicator?: "rsi" | "ma" | "macd" | "stoch" | "cci" | "mfi" | "williams_r" | "roc" | "atr" | "adx" | "funding" | "oi";
+  indicator?:
+    | "rsi"
+    | "ma"
+    | "macd"
+    | "stoch"
+    | "cci"
+    | "mfi"
+    | "williams_r"
+    | "roc"
+    | "atr"
+    | "adx"
+    | "choppiness"
+    | "bb_width"
+    | "funding"
+    | "oi";
   /**
    * Bar interval, e.g. 1m, 15m, 1h, 1d. With evaluate_on: close the alert reads the closes of these bars, which need a Binance kline stream; with live it only labels the alert. Required with condition bar_close, 1h or longer.
    */
@@ -186,7 +272,7 @@ export interface CreateServerAlertInput {
    */
   notify_agent?: boolean;
   /**
-   * The indicator's params, as list_indicators lists them, e.g. {length: 14}. A name it does not take is refused; the alert keeps every param with its default filled in. Its history must fit in 999 bars (EMA 200 does); stoch, cci, mfi, williams_r and roc take at most 200 per param; offset is not taken.
+   * The indicator's params, as list_indicators lists them, e.g. {length: 14}. A name it does not take is refused; the alert keeps every param with its default filled in. Its history must fit in 999 bars (EMA 200 does); stoch, cci, mfi, williams_r, roc, choppiness and bb_width take at most 200 per whole-number param; offset is not taken.
    */
   params?: {
     [k: string]: unknown;

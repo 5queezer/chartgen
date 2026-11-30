@@ -93,7 +93,7 @@ one and link both ways.
 | [0063](/chartgen/decisions/0063-operator-page/) | A read-only operator page, for a signed-in operator in the web app only | Accepted | 2026-11-11 |
 | [0064](/chartgen/decisions/0064-a-setups-record/) | A setup states what it was made with, once, and the record is read back as counts | Proposed; amended by [0077](/chartgen/decisions/0077-a-setup-records-its-market-context/) and [0079](/chartgen/decisions/0079-track-record-after-costs/) | 2026-11-11 |
 | [0066](/chartgen/decisions/0066-shadow-exit-variants/) | Fixed shadow exit variants on every filled setup | Accepted | 2026-11-12 |
-| [0067](/chartgen/decisions/0067-indicator-alerts-on-the-server/) | Server alerts on an indicator's line, at bar closes | Accepted; amended by [0080](/chartgen/decisions/0080-futures-data-on-server-alerts/) and [0081](/chartgen/decisions/0081-alerts-on-a-setups-drawing/) and [0084](/chartgen/decisions/0084-conditions-joined-by-and/) | 2026-11-12 |
+| [0067](/chartgen/decisions/0067-indicator-alerts-on-the-server/) | Server alerts on an indicator's line, at bar closes | Accepted; amended by [0080](/chartgen/decisions/0080-futures-data-on-server-alerts/) and [0081](/chartgen/decisions/0081-alerts-on-a-setups-drawing/) and [0084](/chartgen/decisions/0084-conditions-joined-by-and/) and [0092](/chartgen/decisions/0092-choppiness-and-bollinger-width-on-server-alerts/) | 2026-11-12 |
 | [0068](/chartgen/decisions/0068-replay-over-real-history/) | Replay over real Binance history | Accepted (phase 1); phases 2 and 3 proposed | 2026-11-12 |
 | [0069](/chartgen/decisions/0069-an-alert-at-a-bars-close/) | An alert at a bar's close | Accepted | 2026-11-13 |
 | [0070](/chartgen/decisions/0070-stock-setups/) | Setups on US stocks, scored on Yahoo's 1m bars | Accepted | 2026-11-14 |
@@ -109,9 +109,10 @@ one and link both ways.
 | [0080](/chartgen/decisions/0080-futures-data-on-server-alerts/) | Server alerts on futures data: funding | Accepted; amended by [0085](/chartgen/decisions/0085-open-interests-change-on-server-alerts/) | 2026-11-24 |
 | [0081](/chartgen/decisions/0081-alerts-on-a-setups-drawing/) | Server alerts on a drawing of a setup | Accepted | 2026-11-24 |
 | [0082](/chartgen/decisions/0082-recording-open-interest-history/) | Recording open interest beyond the 30 days Binance keeps | Accepted | 2026-11-25 |
-| [0083](/chartgen/decisions/0083-a-rule-based-strategy-tester/) | A rule-based strategy tester over replay fixtures | Accepted | 2026-11-24 |
+| [0083](/chartgen/decisions/0083-a-rule-based-strategy-tester/) | A rule-based strategy tester over replay fixtures | Accepted; amended by [0092](/chartgen/decisions/0092-choppiness-and-bollinger-width-on-server-alerts/) | 2026-11-24 |
 | [0084](/chartgen/decisions/0084-conditions-joined-by-and/) | Server alert conditions joined by AND | Accepted | 2026-11-24 |
 | [0085](/chartgen/decisions/0085-open-interests-change-on-server-alerts/) | Server alerts on open interest's change over N bars | Accepted; amended by [0082](/chartgen/decisions/0082-recording-open-interest-history/) | 2026-11-25 |
 | [0086](/chartgen/decisions/0086-news-per-symbol-from-public-feeds/) | News per symbol from public RSS feeds | Accepted | 2026-11-25 |
 | [0087](/chartgen/decisions/0087-a-skips-bracket-from-its-fill/) | A skip's bracket is measured from its fill; skips scored before are marked, not rescored | Accepted | 2026-11-25 |
 | [0091](/chartgen/decisions/0091-a-setups-page/) | A Setups page at /setups, and a Setups tab for the chart's symbol | Accepted | 2026-11-25 |
+| [0092](/chartgen/decisions/0092-choppiness-and-bollinger-width-on-server-alerts/) | Server alerts and tester rules on the Choppiness Index and Bollinger width | Accepted | 2026-11-30 |
