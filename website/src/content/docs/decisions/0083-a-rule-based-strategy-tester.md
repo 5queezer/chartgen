@@ -7,6 +7,7 @@ sidebar:
 
 **Status:** Accepted
 **Date:** 2026-11-24 (proposed), 2026-11-25 (accepted)
+**Amended by:** [ADR-0092](/chartgen/decisions/0092-choppiness-and-bollinger-width-on-server-alerts/) (a condition names one of twelve built-ins: `choppiness` and `bb_width` too)
 **Builds on:** [ADR-0059](/chartgen/decisions/0059-setups-paper-scored/) (the setup scorer),
 [ADR-0064](/chartgen/decisions/0064-a-setups-record/) (the track record),
 [ADR-0066](/chartgen/decisions/0066-shadow-exit-variants/) (the exit variants),

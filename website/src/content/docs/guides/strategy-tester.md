@@ -57,7 +57,7 @@ after 24 hours. The example is made up and is in the repository as
 | `symbols` | Binance symbols the fixtures hold, each once, at most 50. Stocks are refused for now. |
 | `interval` | The interval the conditions are read on, 1m or longer, built from the fixture's 1m bars as a replay builds it. |
 | `direction` | `long` or `short`. |
-| `when` | One to four conditions, joined by AND. Each is written as a [server alert's `and` condition](/chartgen/reference/mcp/#conditions-joined-by-and): `condition` (`crossing`, `crossing_up`, `crossing_down`, `greater`, `less`) with a price `level`, or with an `indicator` (`rsi`, `ma`, `macd`, `stoch`, `cci`, `mfi`, `williams_r`, `roc`, `atr`, `adx`), its `params`, `line` and `compare` (`level` or `close`). Funding and open interest are refused: fixtures hold neither. |
+| `when` | One to four conditions, joined by AND. Each is written as a [server alert's `and` condition](/chartgen/reference/mcp/#conditions-joined-by-and): `condition` (`crossing`, `crossing_up`, `crossing_down`, `greater`, `less`) with a price `level`, or with an `indicator` (`rsi`, `ma`, `macd`, `stoch`, `cci`, `mfi`, `williams_r`, `roc`, `atr`, `adx`, `choppiness`, `bb_width`), its `params`, `line` and `compare` (`level` or `close`). Funding and open interest are refused: fixtures hold neither. |
 | `stop` | `{ "atr": k }`: k times the ATR(14) of the interval at the signal. Or `{ "pct": p }`: p percent of the fill price. |
 | `targets_r` | One to four targets in R of the risk at the fill, nearest first. The first decides a win, as on a setup. |
 | `expiry` | How long a trade may run from its signal, as an interval: `24h`, `3d`. At most 90 days. |
@@ -66,6 +66,25 @@ after 24 hours. The example is made up and is in the repository as
 A condition is refused or accepted exactly as `create_server_alert` refuses or accepts it as an
 `and` condition, with the same messages, so a rule that runs here can be set as a live alert. A
 server's indicator alerts read intervals of 1h and longer only.
+
+### A rule that asks for the regime
+
+A trend or breakout rule can be kept out of a ranging market, or tested in one on purpose, by
+joining a condition on the Choppiness Index or on the Bollinger Bands' width
+([ADR-0092](/chartgen/decisions/0092-choppiness-and-bollinger-width-on-server-alerts/)):
+
+```json
+"when": [
+  { "condition": "crossing_up", "level": 98000 },
+  { "indicator": "choppiness", "params": { "length": 14 }, "condition": "less", "level": 61.8 }
+]
+```
+
+Long when the close crosses up through 98000 and the Choppiness Index (14) of the rule's interval
+is under 61.8 at that close, so not while the market is ranging. Run the rule with and without
+the second condition, or with `greater` in it, to see what the regime does to its record. Both
+indicators are read from closed bars up to the signal's close, as every condition is. The level
+is made up.
 
 ## How a signal becomes a trade
 

@@ -22,7 +22,15 @@ pub(crate) const WINDOW_BARS: usize = 1000;
 
 /// Indicators that rescan a window of `period` bars at every bar, so they cost bars
 /// times period; and the most of each of their params on a server alert (ADR-0067).
-const RESCANNING: &[&str] = &["stoch", "cci", "mfi", "williams_r", "roc"];
+const RESCANNING: &[&str] = &[
+    "stoch",
+    "cci",
+    "mfi",
+    "williams_r",
+    "roc",
+    "choppiness",
+    "bb_width",
+];
 const MAX_RESCAN_PARAM: i64 = 200;
 
 /// The shortest interval an indicator alert reads: what it costs is per close.
@@ -30,7 +38,8 @@ pub(super) const MIN_INTERVAL_SECS: i64 = 3600;
 
 /// Built-ins an alert may watch: each is computed from the bars alone, has lines and
 /// costs about linearly in them. User scripts are not here: they are code a stranger
-/// wrote, run at every close with nobody watching.
+/// wrote, run at every close with nobody watching. The last two say whether the market
+/// is ranging or trending (ADR-0092).
 pub(super) const ALLOWED: &[&str] = &[
     "rsi",
     "ma",
@@ -42,6 +51,8 @@ pub(super) const ALLOWED: &[&str] = &[
     "roc",
     "atr",
     "adx",
+    "choppiness",
+    "bb_width",
 ];
 
 /// Futures-data indicators an alert may watch (ADR-0080): a series Binance keeps for a
@@ -577,13 +588,13 @@ mod tests {
 
     /// The largest value of integer param `k` that `parse` accepts, with `base` for
     /// the others, if any.
-    fn largest(name: &str, base: &Value, k: &str, max: i64) -> Option<i64> {
+    fn largest(name: &str, base: &Value, k: &str, min: i64, max: i64) -> Option<i64> {
         let accepts = |v: i64| {
             let mut params = base.clone();
             params[k] = json!(v);
             parse(&json!({ "indicator": name, "params": params, "level": 1.0 })).is_ok()
         };
-        let (mut lo, mut hi) = (1, max);
+        let (mut lo, mut hi) = (min, max);
         if !accepts(lo) {
             return None;
         }
@@ -619,8 +630,9 @@ mod tests {
                     if k == "offset" {
                         continue;
                     }
+                    let min = spec["min"].as_i64().unwrap_or(1);
                     let max = spec["max"].as_i64().unwrap_or(10_000);
-                    let Some(v) = largest(name, base, k, max) else {
+                    let Some(v) = largest(name, base, k, min, max) else {
                         continue;
                     };
                     let mut params = base.clone();
@@ -639,11 +651,89 @@ mod tests {
         }
     }
 
+    /// A crossing is read from the bars up to a close, and the strategy tester reads the
+    /// same lines close by close (ADR-0083): no line may change at a bar when later bars
+    /// arrive. Each line over a cut of the window is the start of it over the whole.
+    #[test]
+    fn every_allowed_indicator_is_causal() {
+        let bars = window();
+        let lines = |bars: &[Bar], name: &str| {
+            let ind = indicators::by_name(name).unwrap();
+            series(
+                name,
+                ind.compute(&OhlcvData {
+                    bars: bars.to_vec(),
+                    symbol: None,
+                    interval: None,
+                    session: None,
+                }),
+            )
+        };
+        for name in ALLOWED {
+            let whole = lines(&bars, name);
+            for cut in [300, 640, 998] {
+                let part = lines(&bars[..cut], name);
+                assert_eq!(part.len(), whole.len(), "{name}");
+                for ((label, early), (_, late)) in part.iter().zip(&whole) {
+                    assert!(early.iter().any(|v| v.is_finite()), "{name} {label}");
+                    for (i, (a, b)) in early.iter().zip(late).enumerate() {
+                        assert!(
+                            a.to_bits() == b.to_bits() || (a.is_nan() && b.is_nan()),
+                            "{name} {label} at bar {i} of {cut}: {a} became {b}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    /// Both read the range: the Choppiness Index on its 0 to 100 scale, and the bands'
+    /// width with the highest and lowest of its last 125 bars.
+    #[test]
+    fn choppiness_and_bb_width_name_their_lines_and_params() {
+        let chop = parse(&json!({ "indicator": "choppiness", "level": 61.8 }))
+            .unwrap()
+            .unwrap();
+        assert_eq!(chop.line, "CHOP");
+        assert_eq!(chop.params, json!({ "length": 14 }));
+        let width = parse(&json!({
+            "indicator": "bb_width", "line": "lowest contraction", "level": 2,
+        }))
+        .unwrap()
+        .unwrap();
+        assert_eq!(width.line, "Lowest Contraction");
+        assert_eq!(
+            width.params,
+            json!({ "length": 20, "mult": 2.0, "highest_expansion": 125, "lowest_contraction": 125 })
+        );
+        let default = parse(&json!({ "indicator": "bb_width", "level": 2 }))
+            .unwrap()
+            .unwrap();
+        assert_eq!(default.line, "BBW");
+        let bars = window();
+        let value = read(&chop, &bars).unwrap().value;
+        assert!((0.0..=100.0).contains(&value), "{value}");
+        for spec in [&width, &default] {
+            assert!(read(spec, &bars).unwrap().value > 0.0, "{}", spec.line);
+        }
+        // An alias is a name a chart takes, not an alert, as for the other built-ins.
+        let err = parse(&json!({ "indicator": "chop", "level": 61.8 }))
+            .err()
+            .unwrap();
+        assert!(err.contains("cannot watch the indicator chop"), "{err}");
+    }
+
     #[test]
     fn rescanning_indicators_are_held_to_200() {
         for name in RESCANNING {
             let schema = indicators::by_name(name).unwrap().params();
-            for spec in schema.as_array().unwrap() {
+            // The whole-number params: bb_width's mult is a factor, not a window.
+            for spec in schema
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|s| s["type"] == "integer")
+            {
                 let k = spec["name"].as_str().unwrap();
                 let at =
                     |v: i64| parse(&json!({ "indicator": name, "params": { k: v }, "level": 1.0 }));
