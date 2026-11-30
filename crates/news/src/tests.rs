@@ -369,8 +369,14 @@ fn an_answer_is_from_the_default_set_unless_sources_are_named() {
     assert!(read(None, "SOLUSDT", 168, 10, &ids(&["nope"]), "en")
         .unwrap_err()
         .contains("not a source"));
-    let v = read(None, "SOLUSDT", 168, 10, &Pick::All, "de").unwrap();
-    assert_eq!((names(&v), v["items"].clone()), (json!([]), json!([])));
+    // A language in another case is the same one; one no source is in is an error that
+    // lists those there are, not an empty answer.
+    let v = read(None, "SOLUSDT", 168, 10, &ids(&["wide"]), "EN").unwrap();
+    assert_eq!(names(&v), json!(["Wide"]));
+    assert_eq!(
+        read(None, "SOLUSDT", 168, 10, &Pick::All, "en-US").unwrap_err(),
+        "no source is in language \"en-US\"; the sources are in en"
+    );
 }
 
 #[test]
@@ -579,4 +585,50 @@ fn a_feed_larger_than_the_most_read_fails_and_one_of_exactly_it_is_read() {
     };
     assert_eq!(xml.len(), MAX_BYTES);
     assert_eq!(parse(&xml, &url).unwrap().len(), 1);
+}
+
+#[test]
+fn what_a_feed_writes_is_bounded() {
+    let long = "Bitcoin ".repeat(100);
+    let categories: String = (0..30)
+        .map(|n| format!("<category>{n} {}</category>", "é".repeat(200)))
+        .collect();
+    let xml = format!(
+        r#"<rss><channel>
+        <item><title>{long}</title><link>https://news.example.com/long</link>{categories}
+            <pubDate>Wed, 25 Nov 2026 06:00:00 +0000</pubDate></item>
+        <item><title>Bitcoin two</title><link>https://news.example.com/{}</link>
+            <pubDate>Wed, 25 Nov 2026 05:00:00 +0000</pubDate></item>
+    </channel></rss>"#,
+        "a".repeat(MAX_URL)
+    );
+    let items = parse(&xml, "https://news.example.com/feed").unwrap();
+    // The item whose link is too long is left out: cut, it would be another link.
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0].title.chars().count(), MAX_TITLE);
+    assert_eq!(items[0].categories.len(), MAX_CATEGORIES);
+    assert!(items[0]
+        .categories
+        .iter()
+        .all(|c| c.chars().count() == MAX_CATEGORY));
+    // An Atom entry's categories, the same.
+    let terms: String = (0..30)
+        .map(|n| format!(r#"<category term="{n} {}"/>"#, "é".repeat(200)))
+        .collect();
+    let atom = format!(
+        r#"<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>Bitcoin</title>
+        <link href="https://news.example.com/atom"/>{terms}
+        <published>2026-11-25T06:00:00Z</published></entry></feed>"#
+    );
+    let items = parse(&atom, "https://news.example.com/feed").unwrap();
+    assert_eq!(items[0].categories.len(), MAX_CATEGORIES);
+    assert!(items[0]
+        .categories
+        .iter()
+        .all(|c| c.chars().count() == MAX_CATEGORY));
+    // A parser's error quotes the feed: a long name in it is cut.
+    let broken = format!("<rss><channel><{0}></wrong{0}>", "é".repeat(5000));
+    let error = parse(&broken, "https://news.example.com/feed").unwrap_err();
+    assert!(error.starts_with("not a feed: "), "{error}");
+    assert!(error.chars().count() <= 12 + MAX_ERROR, "{}", error.len());
 }

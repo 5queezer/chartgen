@@ -216,10 +216,23 @@ const ORDINARY: [&str; 33] = [
     "IOTA",
 ];
 
-/// One headline of a feed.
+/// The most characters of a title that are read; the rest is cut.
+const MAX_TITLE: usize = 300;
+/// The longest link, in bytes. An item with a longer one is left out: cut, it is another link.
+const MAX_URL: usize = 2000;
+/// The most categories of an item that are read, and the most characters of each.
+const MAX_CATEGORIES: usize = 20;
+const MAX_CATEGORY: usize = 100;
+/// The most characters of a parser's own words in an error: they quote the feed.
+const MAX_ERROR: usize = 120;
+
+/// One headline of a feed. What a feed writes is bounded: it goes into the store, the log
+/// and answers.
 #[derive(Clone, Debug, Default, PartialEq)]
 struct Item {
+    /// At most `MAX_TITLE` characters.
     title: String,
+    /// At most `MAX_URL` bytes.
     url: String,
     /// Unix seconds.
     published: i64,
@@ -289,6 +302,9 @@ enum Got {
 struct Failed {
     error: String,
     retry_after: Option<i64>,
+    /// No connection was made, or none in time: this may be the server's own link, not the
+    /// outlet.
+    offline: bool,
 }
 
 impl From<String> for Failed {
@@ -296,6 +312,7 @@ impl From<String> for Failed {
         Self {
             error,
             retry_after: None,
+            offline: false,
         }
     }
 }
@@ -344,9 +361,12 @@ fn request_within(
         req = req.header(IF_MODIFIED_SINCE, at);
     }
     let timed_out = || Failed::from("timed out".to_string());
-    let mut response = req.send().map_err(|e| match e.is_timeout() {
-        true => timed_out(),
-        false => Failed::from("unreachable".to_string()),
+    let mut response = req.send().map_err(|e| Failed {
+        offline: e.is_timeout() || e.is_connect(),
+        ..match e.is_timeout() {
+            true => timed_out(),
+            false => Failed::from("unreachable".to_string()),
+        }
     })?;
     let status = response.status();
     if status == reqwest::StatusCode::NOT_MODIFIED {
@@ -364,6 +384,7 @@ fn request_within(
         return Err(Failed {
             error: format!("HTTP {}", status.as_u16()),
             retry_after: header(RETRY_AFTER).and_then(|v| retry_after_of(&v, now)),
+            offline: false,
         });
     }
     let (etag, last_modified) = (header(ETAG), header(LAST_MODIFIED));
@@ -436,9 +457,10 @@ fn parse(xml: &str, feed_url: &str) -> Result<Vec<Item>, String> {
     let mut a_feed = false;
     let mut text = String::new();
     loop {
-        let event = reader
-            .read_event()
-            .map_err(|e| format!("not a feed: {e}"))?;
+        let event = reader.read_event().map_err(|e| {
+            let e: String = e.to_string().chars().take(MAX_ERROR).collect();
+            format!("not a feed: {e}")
+        })?;
         match event {
             Event::Start(e) => {
                 let name = e.name();
@@ -507,7 +529,7 @@ fn parse(xml: &str, feed_url: &str) -> Result<Vec<Item>, String> {
                 if depth == 1 {
                     let value = text.split_whitespace().collect::<Vec<_>>().join(" ");
                     match field.take() {
-                        Some(Field::Title) => it.title = value,
+                        Some(Field::Title) => it.title = value.chars().take(MAX_TITLE).collect(),
                         Some(Field::Link) if it.url.is_empty() => {
                             it.url = clean_url(&value, &base).unwrap_or_default()
                         }
@@ -517,7 +539,7 @@ fn parse(xml: &str, feed_url: &str) -> Result<Vec<Item>, String> {
                                 it.from_updated = f == Field::Updated;
                             }
                         }
-                        Some(Field::Category) if !value.is_empty() => it.categories.push(value),
+                        Some(Field::Category) if !value.is_empty() => add_category(it, &value),
                         Some(Field::Author) if it.author.is_empty() => {
                             it.author = value.chars().take(100).collect()
                         }
@@ -559,10 +581,18 @@ fn atom_attributes(item: &mut Item, e: &quick_xml::events::BytesStart, base: &ur
         }
         "category" => {
             if let Some(term) = attr("term").filter(|t| !t.is_empty()) {
-                item.categories.push(term);
+                add_category(item, &term);
             }
         }
         _ => {}
+    }
+}
+
+/// One more category of an item, cut to `MAX_CATEGORY` characters; none past `MAX_CATEGORIES`.
+fn add_category(item: &mut Item, category: &str) {
+    if item.categories.len() < MAX_CATEGORIES {
+        let category = category.chars().take(MAX_CATEGORY).collect();
+        item.categories.push(category);
     }
 }
 
@@ -575,7 +605,8 @@ fn time_of(text: &str) -> Option<i64> {
 }
 
 /// A link, read against `base` if relative, without its `utm_` tracking parameters. None
-/// unless it is http(s), and for an empty link, which would read as the feed's own URL.
+/// unless it is http(s), for an empty link, which would read as the feed's own URL, and for
+/// one of over `MAX_URL` bytes.
 fn clean_url(link: &str, base: &url::Url) -> Option<String> {
     if link.trim().is_empty() {
         return None;
@@ -593,7 +624,7 @@ fn clean_url(link: &str, base: &url::Url) -> Option<String> {
             .collect();
         url.set_query((!kept.is_empty()).then(|| kept.join("&")).as_deref());
     }
-    Some(url.to_string())
+    Some(url.to_string()).filter(|u| u.len() <= MAX_URL)
 }
 
 /// The words a headline about `symbol` is found by: its coin's ticker and the names in

@@ -1114,7 +1114,7 @@ the tool.
 
 Recent crypto headlines about one symbol, from public RSS and Atom feeds, so an agent needs no
 web search for them ([ADR-0086](/chartgen/decisions/0086-news-per-symbol-from-public-feeds/)).
-By default from four large crypto outlets; 29 more sources can be named. A server with a store
+By default from four large crypto outlets; 25 more sources can be named. A server with a store
 records every source every 5 minutes and answers from that record
 ([ADR-0088](/chartgen/decisions/0088-recording-the-news/)).
 
@@ -1124,7 +1124,7 @@ records every source every 5 minutes and answers from that record
 | `hours` | 24 | How far back, 1 to 168. |
 | `limit` | 10 | Most headlines returned, 1 to 50. |
 | `sources` | the default set | Source ids to answer from, such as `["coindesk", "cryptoslate"]`, or `["all"]` for every enabled source; an id named twice counts once. An id that is not a source, or is switched off, is an error that lists the ids. |
-| `language` | `en` | Only sources of this language. |
+| `language` | `en` | Only sources of this language, in any case. One that none of the sources is in is an error that lists the languages they are in. |
 
 ```json
 {

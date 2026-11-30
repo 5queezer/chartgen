@@ -254,8 +254,9 @@ fn from_feeds(list: &str) -> Result<Vec<Source>, String> {
     Ok(sources)
 }
 
-/// The enabled sources `pick` names, of `language`. An error names an id that is not a
-/// source or is switched off.
+/// The enabled sources `pick` names, of `language` (in any case). An error names an id that
+/// is not a source or is switched off, or, when `pick` names sources and none is of
+/// `language`, the languages they are of.
 pub fn select<'a>(
     all: &'a [Source],
     pick: &Pick,
@@ -296,10 +297,22 @@ pub fn select<'a>(
                 .collect::<Result<_, _>>()?
         }
     };
-    Ok(picked
-        .into_iter()
-        .filter(|s| s.language == language)
-        .collect())
+    let of_language: Vec<&Source> = picked
+        .iter()
+        .copied()
+        .filter(|s| s.language.eq_ignore_ascii_case(language))
+        .collect();
+    // Not an empty answer: that would read as "no news".
+    if of_language.is_empty() && !picked.is_empty() {
+        let mut languages: Vec<&str> = picked.iter().map(|s| s.language.as_str()).collect();
+        languages.sort_unstable();
+        languages.dedup();
+        return Err(format!(
+            "no source is in language {language:?}; the sources are in {}",
+            languages.join(", ")
+        ));
+    }
+    Ok(of_language)
 }
 
 #[cfg(test)]
@@ -322,7 +335,14 @@ mod tests {
             .map(|s| s.id.as_str())
             .collect();
         assert_eq!(off, ["cnbc", "marketwatch", "wsj", "bloomberg", "ft"]);
-        assert!(select(&all, &Pick::All, "de").unwrap().is_empty());
+        assert_eq!(select(&all, &Pick::All, "EN").unwrap().len(), 29);
+        for unknown in ["de", "en-US"] {
+            assert_eq!(
+                select(&all, &Pick::All, unknown).unwrap_err(),
+                format!("no source is in language {unknown:?}; the sources are in en")
+            );
+        }
+        assert!(select(&[], &Pick::All, "de").unwrap().is_empty());
         assert!(all.iter().all(|s| s.url.starts_with("https://")));
     }
 

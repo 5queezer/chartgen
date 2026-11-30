@@ -1797,6 +1797,24 @@ pub fn db_path() -> PathBuf {
     PathBuf::from(home).join(".chartgen").join("chartgen.db")
 }
 
+/// The headlines published from ?1 to ?2 that one of the sources ?3 (a JSON list of ids;
+/// NULL: any) carried, each with its carriers. `news_item_sources` is asked by its primary
+/// key, for each headline in the window: never read whole.
+#[cfg(feature = "news")]
+const NEWS_ITEMS_SQL: &str =
+    "SELECT url, source, outlet, kind, language, title, published, from_updated,
+            first_seen, categories, coins, author,
+            (SELECT json_group_array(json_object('source', source,
+                        'language', language, 'categories', json(categories),
+                        'first_seen', first_seen))
+             FROM (SELECT * FROM news_item_sources s WHERE s.url = news_items.url
+                   ORDER BY first_seen, source))
+     FROM news_items WHERE published BETWEEN ?1 AND ?2
+       AND (?3 IS NULL OR EXISTS (SELECT 1 FROM news_item_sources s
+            WHERE s.url = news_items.url
+              AND s.source IN (SELECT value FROM json_each(?3))))
+     ORDER BY published DESC";
+
 /// The record of the news (ADR-0088), in the store's `news_items` and `news_feeds`.
 #[cfg(feature = "news")]
 impl chartgen_news::Store for Store {
@@ -1852,19 +1870,7 @@ impl chartgen_news::Store for Store {
         let sources = sources.map(|s| serde_json::to_string(s).unwrap_or_default());
         let conn = self.conn();
         let read = (|| {
-            let mut stmt = conn.prepare_cached(
-                "SELECT url, source, outlet, kind, language, title, published, from_updated,
-                        first_seen, categories, coins, author,
-                        (SELECT json_group_array(json_object('source', source,
-                                    'language', language, 'categories', json(categories),
-                                    'first_seen', first_seen))
-                         FROM (SELECT * FROM news_item_sources s WHERE s.url = news_items.url
-                               ORDER BY first_seen, source))
-                 FROM news_items WHERE published BETWEEN ?1 AND ?2
-                   AND (?3 IS NULL OR url IN (SELECT url FROM news_item_sources
-                        WHERE source IN (SELECT value FROM json_each(?3))))
-                 ORDER BY published DESC",
-            )?;
+            let mut stmt = conn.prepare_cached(NEWS_ITEMS_SQL)?;
             let list = |text: String| serde_json::from_str(&text).unwrap_or_default();
             let rows = stmt.query_map(params![from, to, sources], |r| {
                 Ok(chartgen_news::Recorded {
@@ -1987,6 +1993,38 @@ mod news_tests {
             coins: vec!["BTC".into(), "ETH".into()],
             author: (published % 2 == 0).then(|| "Example Wire".into()),
         }
+    }
+
+    #[test]
+    fn asking_for_some_sources_headlines_never_reads_every_carrier() {
+        let store = Store::in_memory().unwrap();
+        let conn = store.conn();
+        let mut stmt = conn
+            .prepare(&format!("EXPLAIN QUERY PLAN {NEWS_ITEMS_SQL}"))
+            .unwrap();
+        let plan: Vec<String> = stmt
+            .query_map(params![0, 1, "[\"outlet\"]"], |r| r.get(3))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap();
+        // The window by its index, and each table of carriers by its key (`SEARCH`): a
+        // `SCAN` of one is a read of every row there is.
+        assert!(
+            plan.iter()
+                .any(|p| p.contains("news_items USING INDEX news_items_published")),
+            "{plan:#?}"
+        );
+        assert!(
+            plan.iter()
+                .any(|p| p == "SEARCH s USING PRIMARY KEY (url=? AND source=?)"),
+            "{plan:#?}"
+        );
+        assert!(
+            !plan
+                .iter()
+                .any(|p| p.starts_with("SCAN s") || p.starts_with("SCAN news_item")),
+            "{plan:#?}"
+        );
     }
 
     #[test]

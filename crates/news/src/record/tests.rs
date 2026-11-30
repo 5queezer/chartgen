@@ -1,6 +1,6 @@
 use super::super::tests::{fixture, NOW};
 use super::*;
-use crate::{Carrier, FeedState};
+use crate::Carrier;
 use std::sync::{Arc, Mutex};
 
 fn carrier(r: &Recorded) -> Carrier {
@@ -19,6 +19,8 @@ struct Memory {
     feeds: Mutex<Vec<FeedState>>,
     /// Every save fails, as a full disk would.
     broken: Mutex<bool>,
+    /// The feeds' state cannot be read.
+    unreadable: Mutex<bool>,
 }
 
 impl Store for Memory {
@@ -69,6 +71,9 @@ impl Store for Memory {
     }
 
     fn feeds(&self) -> Result<Vec<FeedState>, String> {
+        if *self.unreadable.lock().unwrap() {
+            return Err("locked".into());
+        }
         Ok(self.feeds.lock().unwrap().clone())
     }
 
@@ -107,6 +112,7 @@ fn outlets<'a>(
             return Err(Failed {
                 error: "HTTP 503".into(),
                 retry_after: None,
+                offline: false,
             });
         }
         let (xml, tag, at) = match url {
@@ -300,6 +306,7 @@ fn a_feed_that_asks_to_wait_is_left_alone_that_long() {
                 Err(Failed {
                     error: "HTTP 429".into(),
                     retry_after: Some(3600),
+                    offline: false,
                 })
             },
             &mut || {},
@@ -488,6 +495,7 @@ fn a_retry_after_that_is_no_multiple_of_a_round_is_kept_to_the_second() {
                 Err(Failed {
                     error: "HTTP 429".into(),
                     retry_after: Some(400),
+                    offline: false,
                 })
             },
             &mut || {},
@@ -662,4 +670,143 @@ fn retention_is_bounded_and_its_cutoff_never_in_the_future() {
     assert!(cutoff(NOW, i64::MAX) <= NOW);
     assert!(cutoff(NOW, 36_500) < NOW);
     assert_eq!(cutoff(NOW, 1), NOW - DAY_S);
+}
+
+/// The outlets when the server has no link: no connection to any.
+fn no_link(
+    asked: &mut Asked,
+) -> impl FnMut(&str, Option<&str>, Option<&str>) -> Result<Got, Failed> + '_ {
+    move |url, _, _| {
+        asked.push((url.into(), None, None));
+        Err(Failed {
+            error: "unreachable".into(),
+            retry_after: None,
+            offline: true,
+        })
+    }
+}
+
+#[test]
+fn an_outage_of_the_servers_own_link_backs_no_source_off() {
+    let store = Memory::default();
+    let feeds = two();
+    // Three hours without a link: every source is tried every round.
+    let mut asked = Vec::new();
+    for i in 0..36 {
+        round(
+            &store,
+            &feeds,
+            365,
+            &mut at(NOW + i * 300),
+            &mut no_link(&mut asked),
+            &mut || {},
+        );
+    }
+    assert_eq!(asked.len(), 72);
+    let s = state(&store, &feeds[0].url);
+    assert_eq!(
+        (
+            s.failures,
+            s.failing_since,
+            s.last_error.as_deref(),
+            s.next_attempt
+        ),
+        (1, Some(NOW), Some("unreachable"), 0)
+    );
+    // The link is back: the next round reads and records both.
+    let mut asked = Vec::new();
+    let new = round(
+        &store,
+        &feeds,
+        365,
+        &mut at(NOW + 36 * 300),
+        &mut outlets(&mut asked, &[]),
+        &mut || {},
+    );
+    assert_eq!((new, asked.len()), (7, 2));
+    assert_eq!(state(&store, &feeds[0].url).failures, 0);
+}
+
+#[test]
+fn one_source_that_cannot_be_connected_to_while_another_is_read_backs_off() {
+    let store = Memory::default();
+    let feeds = two();
+    let url = feeds[0].url.clone();
+    let mut tries = 0;
+    for i in 0..4 {
+        let mut asked = Vec::new();
+        let mut outlets = outlets(&mut asked, &[]);
+        round(
+            &store,
+            &feeds,
+            365,
+            &mut at(NOW + i * 300),
+            &mut |u, etag, modified| match u == url {
+                true => {
+                    tries += 1;
+                    Err(Failed {
+                        error: "unreachable".into(),
+                        retry_after: None,
+                        offline: true,
+                    })
+                }
+                false => outlets(u, etag, modified),
+            },
+            &mut || {},
+        );
+    }
+    // At 0, 5 and 15 minutes, as any failing source.
+    assert_eq!((tries, state(&store, &url).failures), (3, 3));
+}
+
+#[test]
+fn a_store_that_cannot_say_what_it_knows_skips_the_round() {
+    let store = Memory::default();
+    let feeds = two();
+    *store.unreadable.lock().unwrap() = true;
+    let mut asked = Vec::new();
+    let new = round(
+        &store,
+        &feeds,
+        365,
+        &mut at(NOW),
+        &mut outlets(&mut asked, &[]),
+        &mut || {},
+    );
+    // No source is asked: one that asked to be left alone would be asked too.
+    assert_eq!((new, asked.len()), (0, 0));
+    *store.unreadable.lock().unwrap() = false;
+    let new = round(
+        &store,
+        &feeds,
+        365,
+        &mut at(NOW + 300),
+        &mut outlets(&mut asked, &[]),
+        &mut || {},
+    );
+    assert_eq!((new, asked.len()), (7, 2));
+}
+
+#[test]
+fn a_retention_made_shorter_and_longer_again_reads_a_feed_whole_again() {
+    let store = Memory::default();
+    let feeds = two();
+    let mut asked = Vec::new();
+    // A week kept, then a day, while the feed says "not modified", then a week again.
+    for (i, days) in [7, 1, 7].into_iter().enumerate() {
+        round(
+            &store,
+            &feeds,
+            days,
+            &mut at(NOW + i as i64 * 300),
+            &mut outlets(&mut asked, &[]),
+            &mut || {},
+        );
+    }
+    let etags: Vec<Option<&str>> = (asked.iter())
+        .filter(|a| a.0 == feeds[0].url)
+        .map(|a| a.1.as_deref())
+        .collect();
+    // The last asks without the validator: what the day's retention dropped is read again.
+    assert_eq!(etags, [None, Some("\"v1\""), None]);
 }

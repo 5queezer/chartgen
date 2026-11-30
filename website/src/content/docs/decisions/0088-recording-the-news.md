@@ -207,7 +207,9 @@ CREATE TABLE news_feeds (id TEXT PRIMARY KEY, url TEXT NOT NULL, name TEXT NOT N
   move on only once its new headlines are in the store. A store that fails is a failure of that
   source, tried again with the backoff, and the next try reads the feed whole, rather than being
   told "not modified" about headlines that were never kept. Likewise a longer retention than
-  the one its validators were saved under reads it whole once, as it now keeps what it left out.
+  the one its validators were saved under reads it whole once, as it now keeps what it left out;
+  a retention made shorter counts as the one they were saved under from then on, so making it
+  longer again reads the feed whole too.
 - **A source's state is its URL's:** one given another URL starts afresh, is not current and
   is "not read yet" until the new URL is read.
 - **The coins** are ADR-0086's heuristic applied when the headline is read: each coin of its
@@ -242,7 +244,10 @@ year, so that argument no longer covers it, and it is restated here:
 
 ### How
 
-A thread, started with the server when it has a store (not on a replay server, as with ADR-0082),
+A thread, started with the server when it has a store (not on a replay server, as with ADR-0082,
+and not on sample data, `CHARTGEN_DATA_SOURCE=sample`, where a server reads nothing from the
+network: the servers of the tests and of CI must not ask the outlets, and a test in
+`tests/e2e.rs` holds that none records),
 reads every enabled source once a round, a round every 5 minutes, one feed after another with 2 s between
 requests, so a round takes about a minute and a half and no host is asked twice within 2 s (two
 feeds share a host). Each request:
@@ -261,11 +266,29 @@ feeds share a host). Each request:
   at all (a challenge page) is `no headlines in it`.
 - records the items published within the retention, each new one with the time of the read as its
   first seen.
+- **bounds what a feed writes**, as it goes into the store, the log and answers: a title is cut
+  at 300 characters, a category at 100, and at most 20 categories of an item are read (the
+  author at 100, as before); an item whose link is over 2,000 bytes is left out, since a cut
+  link is another link; and the parser's own words in `not a feed: …`, which quote the feed,
+  are cut at 120 characters.
 
 **A feed that fails** (an HTTP error, a time-out, a page that is not a feed, a store that cannot
 record) is tried again after 5 minutes, then 10, 20, 40, and so on up to 6 hours between tries,
 or after its `Retry-After` if that is longer (up to a day; seconds or an HTTP date), never before it. Its state says why it last failed and since when; the log says when
 a feed starts failing and when it is read again, and once an hour how many headlines came in.
+
+**Not when the server's own link is down:** in a round where two or more sources were tried
+and none could be connected to (no connection, or none in time), the failure is the server's,
+not the outlets', so none waits longer for it: each is tried again the next round, and
+recording resumes in the round after the link is back. Otherwise an outage of a few hours
+would leave every source backed off for hours more, and a feed that holds less than a day
+would lose headlines for good. A source that answers with an error (`429`, `403`), asks for
+a `Retry-After`, or cannot be connected to while another is read, backs off as above.
+
+**When the store or the code fails:** a round in which the sources' state cannot be read from
+the store reads no source (without it every source would be asked at once, whatever it had
+asked for), and says so in the log once. A round that panics is one round lost: the log says
+so and the next one runs.
 
 **Retention:** `CHARTGEN_NEWS_RECORD_DAYS`, default 365, at most 36,500 (a larger value is an
 error, and the cutoff is computed so it can never land after now and drop what is current); a
@@ -288,7 +311,9 @@ covered about four (measured below). Added, all optional:
 
 - `sources`: source ids to answer from, or `["all"]` for every enabled source. An id that is
   not a source, or is switched off, is an error that lists the ids.
-- `language`: only sources of this language, default `en`.
+- `language`: only sources of this language, default `en`, in any case (`EN`). A language
+  that none of the sources asked for is in (`de`, `en-US`) is an error that lists the
+  languages they are in, not an empty answer, which would read as "no news".
 - `hours` up to 168 now reaches as far back as the record does, not only as far as the feeds
   still carry.
 - An entry of `sources_failed` from the record has `since`, when its failures began, so a

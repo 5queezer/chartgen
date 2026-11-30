@@ -5,13 +5,16 @@
 //! by its link: the source (id, name, kind, language), title, link, published time, when
 //! it was first read, the categories, the author and the coins matched then. A source that
 //! fails is tried again after 5, 10, 20 minutes, up to 6 hours, or after what its
-//! `Retry-After` asks. Each source's last read is kept in the store too, and `get_news`
+//! `Retry-After` asks; but in a round where no source tried could be connected to, the
+//! server's own link is down, and each is tried again the next round. Each source's last
+//! read is kept in the store too, and `get_news`
 //! answers from the record while it is current. The sources are read again each round, so
 //! a change to them takes effect within five minutes.
 
 use super::{coins_of, compose, parse, request, Failed, Got, Item, Source};
-use super::{Recorded, Store};
+use super::{FeedState, Recorded, Store};
 use serde_json::{json, Value};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 /// How often every feed is read.
@@ -73,6 +76,8 @@ pub fn start(store: &'static dyn Store) {
             return;
         }
     };
+    // chartgen's `tests/e2e.rs` looks for this line: no test's server may record.
+    eprintln!("[news-record] recording every 5 minutes; headlines are kept {days} days");
     let spawned = std::thread::Builder::new()
         .name("news-record".into())
         .spawn(move || {
@@ -88,14 +93,21 @@ pub fn start(store: &'static dyn Store) {
                         Vec::new()
                     }
                 };
-                new += round(
-                    store,
-                    &enabled,
-                    days,
-                    &mut || chrono::Utc::now().timestamp(),
-                    &mut request,
-                    &mut || std::thread::sleep(PACE),
-                );
+                // A round that panics is one round lost, not the end of the recording.
+                let recorded = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    round(
+                        store,
+                        &enabled,
+                        days,
+                        &mut || chrono::Utc::now().timestamp(),
+                        &mut request,
+                        &mut || std::thread::sleep(PACE),
+                    )
+                }));
+                new += recorded.unwrap_or_else(|_| {
+                    eprintln!("[news-record] a round panicked; the next one runs as usual");
+                    0
+                });
                 rounds += 1;
                 // After the first round, then once an hour: how much came in.
                 if first || rounds == 12 {
@@ -126,11 +138,27 @@ fn round(
     fetch: &mut Fetch,
     pace: &mut dyn FnMut(),
 ) -> usize {
-    let known = store.feeds().unwrap_or_else(|e| {
-        eprintln!("[news-record] cannot read the feeds' state: {e}");
-        Vec::new()
-    });
+    // Said once, until the state is read again.
+    static UNREAD: AtomicBool = AtomicBool::new(false);
+    let known = match store.feeds() {
+        Ok(known) => {
+            UNREAD.store(false, Ordering::Relaxed);
+            known
+        }
+        // Without it every source would be asked now, whatever it asked for
+        // (`Retry-After`) and however long it has failed: no source is read this round.
+        Err(e) => {
+            if !UNREAD.swap(true, Ordering::Relaxed) {
+                eprintln!("[news-record] cannot read the feeds' state: {e}; no source is read until it can");
+            }
+            return 0;
+        }
+    };
     let mut new = 0;
+    // The sources tried this round, and of them those that could not be connected to, each
+    // as saved.
+    let mut tried = 0;
+    let mut unreached: Vec<FeedState> = Vec::new();
     for feed in feeds {
         let mut state = known
             .iter()
@@ -150,11 +178,16 @@ fn round(
         if days > state.kept_days {
             (state.etag, state.last_modified) = (None, None);
         }
+        // Kept shorter now: what is dropped for it is not held any more, so a longer
+        // retention later reads the feed whole again, even when it answered "not modified"
+        // all the while.
+        state.kept_days = state.kept_days.min(days);
         let got = fetch(
             &feed.url,
             state.etag.as_deref(),
             state.last_modified.as_deref(),
         );
+        tried += 1;
         pace();
         let now = clock();
         // What is new is recorded before the source counts as read: its validators move
@@ -197,7 +230,11 @@ fn round(
                 (state.last_error, state.failing_since) = (None, None);
                 (state.failures, state.next_attempt) = (0, 0);
             }
-            Err(Failed { error, retry_after }) => {
+            Err(Failed {
+                error,
+                retry_after,
+                offline,
+            }) => {
                 state.failures += 1;
                 if state.failures == 1 {
                     eprintln!("[news-record] {} failed: {error}", feed.name);
@@ -210,10 +247,26 @@ fn round(
                 state.next_attempt = (now + backoff - ROUND_S / 2).max(now + asked);
                 state.failing_since.get_or_insert(now);
                 state.last_error = Some(error);
+                if offline {
+                    unreached.push(state.clone());
+                }
             }
         }
         if let Err(e) = store.save_feed(&state) {
             eprintln!("[news-record] cannot save {}'s state: {e}", feed.name);
+        }
+    }
+    // No source tried could be connected to, and there were several: the server's own link
+    // is down, not the outlets. None waits longer for it, so that recording resumes in the
+    // round after the link is back; a feed holds a day or less, and hours of backoff after
+    // an outage would lose headlines for good.
+    if tried >= 2 && unreached.len() == tried {
+        for mut state in unreached {
+            state.failures = (state.failures - 1).max(1);
+            state.next_attempt = 0;
+            if let Err(e) = store.save_feed(&state) {
+                eprintln!("[news-record] cannot save {}'s state: {e}", state.name);
+            }
         }
     }
     let now = clock();

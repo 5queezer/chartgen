@@ -189,7 +189,9 @@ source was read within the last 30 minutes, from the default set unless a call n
 
 - **Politely:** each request sends the feed's last `ETag` and `Last-Modified`, so an unchanged
   feed answers `304` without a body. A feed that fails is tried again after 5 minutes, then 10,
-  20, 40, up to 6 hours between tries, or after its `Retry-After` if longer.
+  20, 40, up to 6 hours between tries, or after its `Retry-After` if longer. When no source at
+  all can be connected to in a round, the server's own link is down: none is backed off for
+  that, and recording resumes in the round after the link is back.
 - **What it costs:** about 820 headlines and 390 kB a day, 140 MB a year at the default
   365 days (measured on the sources built in, [ADR-0088](/chartgen/decisions/0088-recording-the-news/#cost));
   one request per source every 5 minutes, most of them answered `304` without a body.
@@ -200,7 +202,8 @@ source was read within the last 30 minutes, from the default set unless a call n
 - **Restarts:** the record and each feed's state are in the store, so a restart continues where
   it stopped. Headlines a feed published and dropped again while the server was stopped are lost.
 - **Off** with `CHARTGEN_NEWS_RECORD_DAYS=0` (`get_news` then reads the feeds, not the rows
-  left), without a store, on a replay server, and in a build
+  left), without a store, on a replay server, on sample data (`CHARTGEN_DATA_SOURCE=sample`,
+  so no test server asks the outlets), and in a build
   without the `news` feature (which has no `get_news`). One source: `"enabled": false` in the
   file.
 - **After a rollback:** a build from before this ignores the three tables and reads the feeds when

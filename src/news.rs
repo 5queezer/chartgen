@@ -82,9 +82,15 @@ pub fn call_tool(id: Option<Value>, args: &Value) -> Value {
     }
 }
 
-/// Record the news into the store (ADR-0088), unless turned off or without a store.
+/// Record the news into the store (ADR-0088), unless turned off or without a store. Not on
+/// sample data (`CHARTGEN_DATA_SOURCE=sample`), where a server reads nothing from the
+/// network: the servers of tests and of CI must not ask the outlets.
 #[cfg(feature = "scripting")]
 pub fn start_recording() {
+    if chartgen::data::sample_source() {
+        eprintln!("[news-record] sample data: the news is not recorded");
+        return;
+    }
     match chartgen::scripting::persistence::global() {
         Some(store) => chartgen_news::record::start(store),
         None => eprintln!("[news-record] the store is unavailable; the news is not recorded"),

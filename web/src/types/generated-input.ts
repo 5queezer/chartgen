@@ -692,7 +692,7 @@ export interface GetNewsInput {
    */
   hours?: number;
   /**
-   * Only sources of this language.
+   * Only sources of this language, in any case. One that none of the sources is in is an error, which lists the languages they are in.
    */
   language?: string;
   /**
