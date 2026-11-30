@@ -1065,10 +1065,11 @@ takes them. One entry per distinct symbol, in request order:
     {
       "symbol": "BTCUSDT", "at": 1794700800000, "price": 91234.5,
       "trend": { "4h": "down", "1d": "down" },
+      "chop_4h": { "value": 44.7, "label": "neutral" },
       "funding_pct": 0.006,
       "long_short": { "long": 0.764, "ratio": 3.24 },
       "fear_greed": { "value": 13, "label": "extreme fear" },
-      "line": "BTCUSDT 91234.5 | trend 4h down, 1d down | funding 0.006% | longs 76.4% (L/S 3.24) | F&G 13 extreme fear"
+      "line": "BTCUSDT 91234.5 | trend 4h down, 1d down | chop 4h 44.7 neutral | funding 0.006% | longs 76.4% (L/S 3.24) | F&G 13 extreme fear"
     },
     { "symbol": "NOPEUSDT", "error": "Binance: Invalid symbol." }
   ]
@@ -1079,6 +1080,15 @@ takes them. One entry per distinct symbol, in request order:
 - `trend` per interval, of 150 bars with the forming one: `up` when the price is above the
   20-bar EMA and that EMA is above the 50-bar EMA, `down` when both are the other way round,
   `mixed` otherwise.
+- `chop_4h`: whether the 4h bars range or trend
+  ([ADR-0093](/chartgen/decisions/0093-a-setup-records-whether-the-market-ranged/)). `value`
+  is the Choppiness Index (14), to one decimal, as the `choppiness` indicator gives it, and
+  `label` its band: `range` at 61.8 and above, `trend` at 38.2 and below, `neutral` between.
+  Unlike the trend it is read at the **last closed** 4h bar, so it is the value a
+  [`choppiness` alert](#indicator-alerts-on-the-server) on 4h read at that close, and it does
+  not move within a bar. A bar counts as forming until 4 hours after it opened, so a stock's
+  shorter last bar of a session is left out a little longer. Absent with fewer than 14 closed
+  bars.
 - `funding_pct`: the latest funding rate, in percent, as the `funding_rate` indicator reads it
   on 1h bars.
 - `long_short`: the share of Binance accounts that are long, and `ratio` long/short, as the
@@ -1087,8 +1097,8 @@ takes them. One entry per distinct symbol, in request order:
   below 25, `fear` below 45, `neutral` below 55, `greed` below 75, else `extreme greed`.
 - `line`: all of it in one line, for a template.
 
-Funding, long/short and the index are for Binance symbols only; a stock has its price and
-trends. A part that could not be read is absent. A symbol whose bars cannot be read gets
+Funding, long/short and the index are for Binance symbols only; a stock has its price, its
+trends and `chop_4h`. A part that could not be read is absent. A symbol whose bars cannot be read gets
 `{symbol, error}` and never fails the call. **So does one that is not trading**
 ([ADR-0073](/chartgen/decisions/0073-no-context-for-a-symbol-not-trading/)): Binance still
 serves a delisted symbol's last bars, which are no price now. A Binance symbol whose newest
@@ -1851,10 +1861,11 @@ its own, in this order:
   "note": "the alert's message",
   "context": {
     "symbol": "BTCUSDT", "at": 1793965352000, "price": 65012.0,
-    "trend": { "4h": "up", "1d": "mixed" }, "funding_pct": 0.01,
+    "trend": { "4h": "up", "1d": "mixed" },
+    "chop_4h": { "value": 36.9, "label": "trend" }, "funding_pct": 0.01,
     "long_short": { "long": 0.52, "ratio": 1.08 },
     "fear_greed": { "value": 61, "label": "greed" },
-    "line": "BTCUSDT 65012.0 | trend 4h up, 1d mixed | funding 0.01% | longs 52.0% (L/S 1.08) | F&G 61 greed"
+    "line": "BTCUSDT 65012.0 | trend 4h up, 1d mixed | chop 4h 36.9 trend | funding 0.01% | longs 52.0% (L/S 1.08) | F&G 61 greed"
   },
   "setup": {
     "id": "0b6f6f0e-6f0e-4a3e-9d43-0d6c1f6a2a11",
@@ -2062,16 +2073,18 @@ setups; `can_create` in the list says so.
   `decision: skip` only, why you did not take it, as a label of 1 to 32 characters such as
   `correlation-limit`, to group skips by. The why in words goes in the thesis. It is fixed as
   the fields above are, does not count against your 16 features, and is refused on a take.
-- The server adds three features to every setup it makes
-  ([ADR-0077](/chartgen/decisions/0077-a-setup-records-its-market-context/)): `ctx_trend_4h`
-  and `ctx_trend_1d` (`up`, `down` or `mixed`) and `ctx_fear_greed` (`extreme fear`, `fear`,
-  `neutral`, `greed` or `extreme greed`), the symbol's [market context](#get_market_context)
-  when the setup was made. Each is `unknown` where the context has none: on a replay server,
-  a symbol that is not trading, a read that failed or took over 10 seconds, and for
-  `ctx_fear_greed` a symbol that is not on Binance. They are fixed as your features are. A
-  feature name of yours that starts with `ctx_` is refused. They do not count against the 16
-  features you may state. A setup made before this has
-  none of them.
+- The server adds four features to every setup it makes
+  ([ADR-0077](/chartgen/decisions/0077-a-setup-records-its-market-context/),
+  [ADR-0093](/chartgen/decisions/0093-a-setup-records-whether-the-market-ranged/)):
+  `ctx_trend_4h` and `ctx_trend_1d` (`up`, `down` or `mixed`), `ctx_fear_greed` (`extreme
+  fear`, `fear`, `neutral`, `greed` or `extreme greed`) and `ctx_chop_4h` (`range`, `trend` or
+  `neutral`, the band of the Choppiness Index on 4h), the symbol's
+  [market context](#get_market_context) when the setup was made. Each is `unknown` where the
+  context has none: on a replay server, a symbol that is not trading, a read that failed or
+  took over 10 seconds, for `ctx_fear_greed` a symbol that is not on Binance, and for
+  `ctx_chop_4h` a symbol with fewer than 14 closed 4h bars. They are fixed as your features
+  are. A feature name of yours that starts with `ctx_` is refused. They do not count against
+  the 16 features you may state. A setup made before a feature was added does not have it.
 - `as_of`: [replay servers](/chartgen/guides/setups/#replay) only, where every call needs it.
   `generate_chart`, `inspect_chart`, `get_indicators` and `get_quotes` take it there too.
 
@@ -2130,7 +2143,7 @@ many match the filters.
   made without one), and `from` and `to` (unix
   seconds, unix ms or ISO 8601) on the time the setup was **made**.
 - `group_by`: `playbook_version`, `feature` (with `feature`, the name of one, the server's
-  `ctx_trend_4h`, `ctx_trend_1d` and `ctx_fear_greed` included), `probability`
+  `ctx_trend_4h`, `ctx_trend_1d`, `ctx_fear_greed` and `ctx_chop_4h` included), `probability`
   (in tenths: `0.0`, `0.1` ... `0.9`, with 1 in the last), `symbol`, `direction`,
   `skip_reason`, `bracket_anchor` (skips by the rule that scored them, takes in the `null`
   group), or `tag` (with `tag_prefixes`, 1 to 10 starts of tags, such as

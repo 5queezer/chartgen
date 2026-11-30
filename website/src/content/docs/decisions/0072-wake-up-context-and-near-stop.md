@@ -5,7 +5,7 @@ sidebar:
   order: 72
 ---
 
-**Status:** Accepted; amended by [ADR-0073](/chartgen/decisions/0073-no-context-for-a-symbol-not-trading/) (a symbol that is not trading answers an error, not a context)
+**Status:** Accepted; amended by [ADR-0073](/chartgen/decisions/0073-no-context-for-a-symbol-not-trading/) (a symbol that is not trading answers an error, not a context) and [ADR-0093](/chartgen/decisions/0093-a-setup-records-whether-the-market-ranged/) (the context gains `chop_4h`)
 *Edited 2026-11-15 to remove deployment details.*
 **Date:** 2026-11-14
 **Amends:** [ADR-0061](/chartgen/decisions/0061-alerts-that-wake-the-agent/) (a wake-up's body gains

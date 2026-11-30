@@ -22,6 +22,7 @@
     "exit": null,
     "expires_at": 1767297600000,
     "features": {
+      "ctx_chop_4h": "unknown",
       "ctx_fear_greed": "unknown",
       "ctx_trend_1d": "unknown",
       "ctx_trend_4h": "unknown"
@@ -38,6 +39,7 @@
         "changes": {
           "features": {
             "to": {
+              "ctx_chop_4h": "unknown",
               "ctx_fear_greed": "unknown",
               "ctx_trend_1d": "unknown",
               "ctx_trend_4h": "unknown"
@@ -117,6 +119,7 @@
     "exit": null,
     "expires_at": 1767297600000,
     "features": {
+      "ctx_chop_4h": "unknown",
       "ctx_fear_greed": "unknown",
       "ctx_trend_1d": "unknown",
       "ctx_trend_4h": "unknown"
@@ -133,6 +136,7 @@
         "changes": {
           "features": {
             "to": {
+              "ctx_chop_4h": "unknown",
               "ctx_fear_greed": "unknown",
               "ctx_trend_1d": "unknown",
               "ctx_trend_4h": "unknown"
@@ -189,6 +193,7 @@
     "exit": null,
     "expires_at": 1767283200000,
     "features": {
+      "ctx_chop_4h": "unknown",
       "ctx_fear_greed": "unknown",
       "ctx_trend_1d": "unknown",
       "ctx_trend_4h": "unknown"
@@ -208,6 +213,7 @@
           },
           "features": {
             "to": {
+              "ctx_chop_4h": "unknown",
               "ctx_fear_greed": "unknown",
               "ctx_trend_1d": "unknown",
               "ctx_trend_4h": "unknown"
@@ -274,6 +280,7 @@
     "exit": null,
     "expires_at": 1767297600000,
     "features": {
+      "ctx_chop_4h": "unknown",
       "ctx_fear_greed": "unknown",
       "ctx_trend_1d": "unknown",
       "ctx_trend_4h": "unknown"
@@ -290,6 +297,7 @@
         "changes": {
           "features": {
             "to": {
+              "ctx_chop_4h": "unknown",
               "ctx_fear_greed": "unknown",
               "ctx_trend_1d": "unknown",
               "ctx_trend_4h": "unknown"
@@ -394,6 +402,7 @@
         "exit": null,
         "expires_at": 1767297600000,
         "features": {
+          "ctx_chop_4h": "unknown",
           "ctx_fear_greed": "unknown",
           "ctx_trend_1d": "unknown",
           "ctx_trend_4h": "unknown"
@@ -448,6 +457,7 @@
         },
         "expires_at": 1767283200000,
         "features": {
+          "ctx_chop_4h": "unknown",
           "ctx_fear_greed": "unknown",
           "ctx_trend_1d": "unknown",
           "ctx_trend_4h": "unknown"
@@ -566,6 +576,7 @@
         },
         "expires_at": 1767297600000,
         "features": {
+          "ctx_chop_4h": "unknown",
           "ctx_fear_greed": "unknown",
           "ctx_trend_1d": "unknown",
           "ctx_trend_4h": "unknown"
@@ -713,6 +724,7 @@
         "exit": null,
         "expires_at": 1767297600000,
         "features": {
+          "ctx_chop_4h": "unknown",
           "ctx_fear_greed": "unknown",
           "ctx_trend_1d": "unknown",
           "ctx_trend_4h": "unknown"
@@ -777,6 +789,7 @@
         "exit": null,
         "expires_at": 1767297600000,
         "features": {
+          "ctx_chop_4h": "unknown",
           "ctx_fear_greed": "unknown",
           "ctx_trend_1d": "unknown",
           "ctx_trend_4h": "unknown"
@@ -846,6 +859,7 @@
     "exit": null,
     "expires_at": 1767297600000,
     "features": {
+      "ctx_chop_4h": "unknown",
       "ctx_fear_greed": "unknown",
       "ctx_trend_1d": "unknown",
       "ctx_trend_4h": "unknown"
@@ -862,6 +876,7 @@
         "changes": {
           "features": {
             "to": {
+              "ctx_chop_4h": "unknown",
               "ctx_fear_greed": "unknown",
               "ctx_trend_1d": "unknown",
               "ctx_trend_4h": "unknown"

@@ -628,6 +628,10 @@ export const MarketContextSchema = z.object({
   at: z.number(),
   price: z.number().optional(),
   trend: z.object({ "4h": MarketTrendSchema.optional(), "1d": MarketTrendSchema.optional() }),
+  /** The Choppiness Index (14) at the last closed 4h bar, and its band (ADR-0093). */
+  chop_4h: z
+    .object({ value: z.number(), label: z.enum(["range", "trend", "neutral"]) })
+    .optional(),
   /** The latest funding rate, in percent. */
   funding_pct: z.number().optional(),
   /** The share of Binance accounts that are long, and long/short. */
@@ -1146,7 +1150,8 @@ export const SetupSchema = SetupLevelsSchema.extend({
   // absent when it stated none. The server gives them no meaning. Since ADR-0077,
   // features also holds the server's ctx_trend_4h, ctx_trend_1d and ctx_fear_greed on
   // every new setup (the market context when it was made, "unknown" where there was
-  // none), so it is absent only on an older setup that stated none.
+  // none), so it is absent only on an older setup that stated none. Since ADR-0093
+  // also ctx_chop_4h.
   features: z.record(z.string(), z.union([z.number(), z.boolean(), z.string()])).optional(),
   probability: z.number().min(0).max(1).optional(),
   playbook_version: z.string().optional(),

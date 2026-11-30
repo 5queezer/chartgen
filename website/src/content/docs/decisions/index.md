@@ -98,12 +98,12 @@ one and link both ways.
 | [0069](/chartgen/decisions/0069-an-alert-at-a-bars-close/) | An alert at a bar's close | Accepted | 2026-11-13 |
 | [0070](/chartgen/decisions/0070-stock-setups/) | Setups on US stocks, scored on Yahoo's 1m bars | Accepted | 2026-11-14 |
 | [0071](/chartgen/decisions/0071-setups-panel/) | A Setups panel in the web app | Accepted; superseded in part by [0091](/chartgen/decisions/0091-a-setups-page/) | 2026-11-14 |
-| [0072](/chartgen/decisions/0072-wake-up-context-and-near-stop/) | A wake-up carries the market around it, and a take near its stop wakes the agent | Accepted; amended by [0073](/chartgen/decisions/0073-no-context-for-a-symbol-not-trading/) | 2026-11-14 |
+| [0072](/chartgen/decisions/0072-wake-up-context-and-near-stop/) | A wake-up carries the market around it, and a take near its stop wakes the agent | Accepted; amended by [0073](/chartgen/decisions/0073-no-context-for-a-symbol-not-trading/) and [0093](/chartgen/decisions/0093-a-setup-records-whether-the-market-ranged/) | 2026-11-14 |
 | [0073](/chartgen/decisions/0073-no-context-for-a-symbol-not-trading/) | A symbol that is not trading has no market context | Accepted | 2026-11-14 |
 | [0074](/chartgen/decisions/0074-tools-list-changed-after-a-restart/) | After a restart, a client hears that the tools may have changed | Accepted | 2026-11-15 |
 | [0075](/chartgen/decisions/0075-autodeploy-follows-the-deployment/) | The autodeploy follows a deployment until the platform finished it | Accepted | 2026-11-15 |
 | [0076](/chartgen/decisions/0076-get-quotes-marks-stale-quotes/) | get_quotes marks a quote that is not trading as stale | Accepted | 2026-11-15 |
-| [0077](/chartgen/decisions/0077-a-setup-records-its-market-context/) | A setup records the market context it was made in | Accepted | 2026-11-15 |
+| [0077](/chartgen/decisions/0077-a-setup-records-its-market-context/) | A setup records the market context it was made in | Accepted; amended by [0093](/chartgen/decisions/0093-a-setup-records-whether-the-market-ranged/) | 2026-11-15 |
 | [0078](/chartgen/decisions/0078-compact-tool-answers/) | Compact tool answers: fields for list_setups, its open risk, compact JSON and a compact list_indicators | Accepted | 2026-11-24 |
 | [0079](/chartgen/decisions/0079-track-record-after-costs/) | The record says a result's sign after costs, groups by tag prefix and skip reason, and counts a setup without a playbook version as unversioned | Accepted | 2026-11-24 |
 | [0080](/chartgen/decisions/0080-futures-data-on-server-alerts/) | Server alerts on futures data: funding | Accepted; amended by [0085](/chartgen/decisions/0085-open-interests-change-on-server-alerts/) | 2026-11-24 |
@@ -116,3 +116,4 @@ one and link both ways.
 | [0087](/chartgen/decisions/0087-a-skips-bracket-from-its-fill/) | A skip's bracket is measured from its fill; skips scored before are marked, not rescored | Accepted | 2026-11-25 |
 | [0091](/chartgen/decisions/0091-a-setups-page/) | A Setups page at /setups, and a Setups tab for the chart's symbol | Accepted | 2026-11-25 |
 | [0092](/chartgen/decisions/0092-choppiness-and-bollinger-width-on-server-alerts/) | Server alerts and tester rules on the Choppiness Index and Bollinger width | Accepted | 2026-11-30 |
+| [0093](/chartgen/decisions/0093-a-setup-records-whether-the-market-ranged/) | A setup records whether the market ranged or trended | Accepted | 2026-11-30 |

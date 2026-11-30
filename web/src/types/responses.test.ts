@@ -398,6 +398,7 @@ describe("what a setup was made with, and the track record (ADR-0064)", () => {
       ctx_trend_4h: "unknown",
       ctx_trend_1d: "unknown",
       ctx_fear_greed: "unknown",
+      ctx_chop_4h: "unknown",
     });
   });
 
@@ -407,6 +408,7 @@ describe("what a setup was made with, and the track record (ADR-0064)", () => {
       ctx_trend_4h: "unknown",
       ctx_trend_1d: "unknown",
       ctx_fear_greed: "unknown",
+      ctx_chop_4h: "unknown",
     });
     expect(setup.probability).toBeUndefined();
     expect(setup.playbook_version).toBeUndefined();

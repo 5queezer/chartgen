@@ -7,6 +7,7 @@ sidebar:
 
 **Status:** Accepted
 **Date:** 2026-11-15
+**Amended by:** [ADR-0093](/chartgen/decisions/0093-a-setup-records-whether-the-market-ranged/) (a fourth feature, `ctx_chop_4h`)
 **Amends:** [ADR-0064](/chartgen/decisions/0064-a-setups-record/) (`features` also holds three
 features the server writes, and the `ctx_` prefix is the server's)
 **Uses:** [ADR-0072](/chartgen/decisions/0072-wake-up-context-and-near-stop/) and

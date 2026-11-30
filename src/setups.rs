@@ -47,8 +47,14 @@ pub const STATED_FIELDS: [&str; 4] = ["features", "probability", "playbook_versi
 /// state one.
 pub const CONTEXT_PREFIX: &str = "ctx_";
 /// The features the server writes on every setup it makes: the market context of the
-/// setup's symbol then, the trend on 4h and on 1d and the Fear & Greed band.
-pub const CONTEXT_FEATURES: [&str; 3] = ["ctx_trend_4h", "ctx_trend_1d", "ctx_fear_greed"];
+/// setup's symbol then, the trend on 4h and on 1d and the Fear & Greed band. And since
+/// ADR-0093 whether its 4h bars range or trend, by the Choppiness Index.
+pub const CONTEXT_FEATURES: [&str; 4] = [
+    "ctx_trend_4h",
+    "ctx_trend_1d",
+    "ctx_fear_greed",
+    "ctx_chop_4h",
+];
 /// The value of a context feature the server could not read when the setup was made.
 pub const UNKNOWN_CONTEXT: &str = "unknown";
 
