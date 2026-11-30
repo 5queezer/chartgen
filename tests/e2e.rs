@@ -809,6 +809,8 @@ fn server_command(
         .env_remove("CHARTGEN_WEBHOOK_TEST_ORIGIN")
         .env_remove("CHARTGEN_SERVER_ALERT_CLIENTS")
         .env("CHARTGEN_DB", db)
+        // No test's server reads the outlets' feeds (ADR-0088).
+        .env("CHARTGEN_NEWS_RECORD_DAYS", "0")
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null());
     if let Some(dir) = web_dir {
@@ -3257,6 +3259,31 @@ fn test_debug_build_without_chartgen_db_opens_no_default_store() {
         );
     }
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// No test's server reads the outlets' feeds (ADR-0088): the servers of this file are told
+/// not to record the news, and a server on sample data, as Playwright's are, never does.
+#[test]
+fn test_no_test_server_records_the_news() {
+    for sample in [false, true] {
+        let db = store_path(if sample { "news-sample" } else { "news-off" });
+        let dir = db.parent().unwrap();
+        let log = dir.join("stderr.log");
+        let port = free_port();
+        let mut cmd = server_command(port, None, &db, false);
+        if sample {
+            cmd.env_remove("CHARTGEN_NEWS_RECORD_DAYS")
+                .env("CHARTGEN_DATA_SOURCE", "sample");
+        }
+        cmd.stderr(std::fs::File::create(&log).unwrap());
+        drop(start_server(cmd, port));
+        let log = std::fs::read_to_string(&log).unwrap();
+        assert!(!log.contains("[news-record] recording"), "{log}");
+        if sample && cfg!(all(feature = "scripting", feature = "news")) {
+            assert!(log.contains("[news-record] sample data"), "{log}");
+        }
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }
 
 /// `/register` refuses schemes a browser would run, and keeps the native ones

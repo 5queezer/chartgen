@@ -692,9 +692,19 @@ export interface GetNewsInput {
    */
   hours?: number;
   /**
+   * Only sources of this language, in any case. One that none of the sources is in is an error, which lists the languages they are in.
+   */
+  language?: string;
+  /**
    * Most headlines returned.
    */
   limit?: number;
+  /**
+   * Source ids to answer from, e.g. ["coindesk", "the-block"], or ["all"] for every enabled source. Default: the default set (CoinDesk, Cointelegraph, Decrypt, The Block, unless configured otherwise).
+   *
+   * @minItems 1
+   */
+  sources?: [string, ...string[]];
   /**
    * Ticker symbol, e.g. "BTCUSDT": its coin (BTC) is read off the quote (USDT, USDC, FDUSD, BUSD, USD).
    */

@@ -206,6 +206,7 @@ fn call_tool(
         "get_indicators" => tool_get_indicators(id, &arguments, engine),
         "get_quotes" => tool_get_quotes(id, &arguments),
         "get_market_context" => crate::market_context::call_tool(id, &arguments),
+        #[cfg(feature = "news")]
         "get_news" => crate::news::call_tool(id, &arguments),
         "get_footprint" => tool_get_footprint(id, &arguments),
         "get_tpo" => tool_get_tpo(id, &arguments),
@@ -4973,13 +4974,15 @@ mod tests {
             let steps = r[0].as_f64().unwrap() / 2.5;
             assert!((steps - steps.round()).abs() < 1e-6, "{r}");
         }
-        let ticks = json!({ "ticker": "BTCUSDT", "timeframe": "1h", "bars": 2, "row_ticks": 4 });
+        // 40 ticks, not 4: a sample bar ranging over 800 ticks, as some hours have, would
+        // need more than 200 rows of 4 and be widened.
+        let ticks = json!({ "ticker": "BTCUSDT", "timeframe": "1h", "bars": 2, "row_ticks": 40 });
         let fp = footprint_payload(&ticks, Sample).unwrap();
         let (row, tick) = (
             fp["row_size"].as_f64().unwrap(),
             fp["tick"].as_f64().unwrap(),
         );
-        assert!(close(row, 4.0 * tick), "{row} {tick}");
+        assert!(close(row, 40.0 * tick), "{row} {tick}");
         // Too fine to fit: widened, and it says so.
         let fine = json!({ "ticker": "BTCUSDT", "timeframe": "1h", "bars": 2, "row_size": 1e-6 });
         let fp = footprint_payload(&fine, Sample).unwrap();
