@@ -1551,7 +1551,8 @@ and compares:
   scripts and the other indicators that fetch data besides the bars are refused.
 - `choppiness` and `bb_width` say whether the market is ranging or trending
   ([ADR-0092](/chartgen/decisions/0092-choppiness-and-bollinger-width-on-server-alerts/)).
-  `choppiness` is the Choppiness Index over `length` bars (14), from 0 to 100, with the line
+  `choppiness` is the Choppiness Index over `length` bars (14), 0 or more and as a rule at most 100 (a gap
+  can lift it above), with the line
   `CHOP`: high is sideways, low is trending, and the chart draws its lines at 61.8 and 38.2.
   `bb_width` is the width of the Bollinger Bands in percent of their basis, with the lines `BBW`,
   `Highest Expansion` and `Lowest Contraction` (the highest and lowest `BBW` of the last 125

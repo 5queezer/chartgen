@@ -48,7 +48,8 @@ its own."
   54.3 and 54.4 are two groups.
 - c. A band of the Bollinger width instead. Its scale differs per symbol and per volatility
   regime, so one set of thresholds for every symbol means nothing; the Choppiness Index is
-  bounded at 0 and 100 on any symbol.
+  on one scale on any symbol: never below 0, and above 100 only when a gap into its window
+  is wider than the window's whole range.
 - d. Leave it to the agent to state. That is the inconsistency ADR-0077 removed.
 
 ## Decision Outcome
@@ -81,7 +82,9 @@ Chosen: **a**.
   hours and is left out a little longer than needed; the value is then that of the close before,
   which is still a closed bar's.
 - **The band is of the rounded value.** The context gives the value to one decimal, and the
-  band is read from that number, so a context never shows 61.8 beside `neutral`.
+  band is read from that number, so a context never shows 61.8 beside `neutral`. An
+  alert or a tester rule compares the unrounded value, so within 0.05 of a line the two can
+  differ: at 61.76 the band is `range`, and a rule's `greater` than 61.8 does not hold.
 
 ### The context
 

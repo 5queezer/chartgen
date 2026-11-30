@@ -230,6 +230,8 @@ between. A trend or breakout setup made in a `range` is the kind to look at firs
 `get_track_record` with `group_by: "feature"` and `feature: "ctx_chop_4h"` shows how each band
 did. To test a rule against the same reading over history, join a `choppiness` condition on 4h
 in the [strategy tester](/chartgen/guides/strategy-tester/#a-rule-that-asks-for-the-regime).
+The band is of the value rounded to one decimal, and a rule compares the unrounded one, so
+within 0.05 of a line the two can differ.
 
 A feature the server could not read is `unknown`: always on a replay server, which has no
 market context; on a symbol that is not trading; when the read failed or took longer than 10

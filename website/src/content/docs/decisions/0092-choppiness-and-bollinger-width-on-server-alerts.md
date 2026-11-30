@@ -60,7 +60,8 @@ tester rule read what an alert accepts.
 ```
 
 - **`choppiness`**: the Choppiness Index, `100 * log10(sum of the true range over length bars /
-  (highest high - lowest low over them)) / log10(length)`, from 0 to 100. High is sideways, low
+  (highest high - lowest low over them)) / log10(length)`, 0 or more and as a rule at most 100 (a
+  gap into the window can lift it above). High is sideways, low
   is trending; the chart draws its lines at 61.8 and 38.2. Param: `length`, default 14, from 2.
   Its one line is **`CHOP`**.
 - **`bb_width`**: `100 * (upper - lower) / basis` of the Bollinger Bands, in percent. Params:
